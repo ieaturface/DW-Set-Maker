@@ -1,7 +1,7 @@
 var body = document.getElementById("body");
 var table;
 var headerNames = ["", "", "", "Equipment", "Stat Modifiers", "", "", "", "Moves"];
-var subHeaderNames = ["Doodle", "Set Name", "Stars", "Helmet", "Amulet", "Artifact", "Stat 1", "Value", "Stat 2", "Value", "Trait", "Item", "Level", "Move 1", "Move 2", "Move 3", "Move 4"]
+var subHeaderNames = ["Doodle", "Gender", "Stars", "Helmet", "Amulet", "Artifact", "Stat 1", "Value", "Stat 2", "Value", "Trait", "Item", "Level", "Move 1", "Move 2", "Move 3", "Move 4"]
 let allElements = [];
 
 function createTable() {
@@ -47,17 +47,23 @@ function createTable() {
 }
 
 function saveSets() {
-    let sets = {};
+    let sets = "";
 
     for (let row in allElements) {
-        if (allElements[row][1].value == "" || allElements[row][1].value == undefined) {
+        if (allElements[row][0].value == "None" || allElements[row][0].value == undefined) {
             break;
         }
         let set = createSet(allElements[row]);
-        sets[row] = set;
-    } 
+        if (row != 0) sets += "\n";
+        sets += set;
+    }
 
-    if (Object.keys(sets).length != 0) {
+    document.getElementById("export").value = sets;
+    document.getElementById("export").select();
+    document.execCommand("copy");
+    alert("Copied to clipbord");
+
+    /*if (Object.keys(sets).length != 0) {
         let json = JSON.stringify(sets);
         let pakoStuff = pako.deflate(json, {to: "string"});
         let encoded = btoa(pakoStuff);
@@ -65,13 +71,13 @@ function saveSets() {
         document.getElementById("export").select();
         document.execCommand("copy");
         alert("Copied to clipbord");
-    }
+    }*/
 }
 function createSet(row) {
     let set = {};
 
     set.name = row[0].value;
-    set.setName = row[1].value;
+    set.gender = row[1].value;
     set.stars = row[2].value;
 
     set.helmet = row[3].value;
@@ -93,8 +99,54 @@ function createSet(row) {
     set.moves.move3 = row[15].value;
     set.moves.move4 = row[16].value;
 
-    return set;
+    let finalText = set.name;
+    if (set.gender != "Male") finalText += " (" + set.gender.charAt(0) + ")";
+    if (set.item != "None") finalText += " @ " + set.item;
+    finalText += "\n";
+    if (set.ability != "None") finalText += "Trait: " + set.ability + "\n";
+    if (set.stars < 6) finalText += "Stars: " + set.stars + "\n";
+    if (set.helmet != "(None)" || set.amulet != "(None)" || set.artifact != "(None)") {
+        finalText += "Equips: ";
+        if (set.helmet != "(None)") finalText += set.helmet + ", ";
+        if (set.amulet != "(None)") finalText += set.amulet + ", ";
+        if (set.artifact != "(None)") finalText += set.artifact;
+        if ((set.amulet == "(None)" && set.artifact == "(None)") || set.artifact == "(None)") finalText = finalText.slice(0, finalText.length - 2);
+        finalText += "\n";
+    }
+    if (set.posNature != "none" || set.negNature != "none") {
+        finalText += "Stats: ";
+        let modText = (set.mod1 < 0 ? set.mod1 + "% " : "+" + set.mod1 + "% ");
+        if (set.posNature != "none") finalText += modText + calcToSet(set.posNature.toLowerCase()) + ", ";
+        modText = (set.mod2 < 0 ? set.mod2 + "% " : "+" + set.mod2 + "% ");
+        if (set.negNature != "none") finalText += modText + calcToSet(set.negNature.toLowerCase());
+        if (set.posNature != "none" && set.negNature == "none") finalText = finalText.slice(0, finalText.length - 2);
+        finalText += "\n";
+    }
+    if (set.moves.move1 !== "(No Move)") finalText += "- " + set.moves.move1 + "\n";
+    if (set.moves.move2 !== "(No Move)") finalText += "- " + set.moves.move2 + "\n";
+    if (set.moves.move3 !== "(No Move)") finalText += "- " + set.moves.move3 + "\n";
+    if (set.moves.move4 !== "(No Move)") finalText += "- " + set.moves.move4 + "\n";
+
+    return finalText;
 }
+
+function calcToSet(stat) {
+    switch (stat) {
+    case 'health':
+        return "HP";
+    case 'attack':
+        return "Attack";
+    case 'defense':
+        return "Defense";
+    case 'mattack':
+        return "mAttack";
+    case 'mdefense':
+        return "mDefense";
+    case 'speed':
+        return "Speed"; 
+    }
+}
+
 function createHeader(text) {
     let hr = document.createElement("th");
     hr.innerHTML = text;
@@ -106,7 +158,7 @@ function createRow() {
     let elements = [];
 
     let pokeDropdown = createPokeDropdown();
-    let setNameInput = createTextInput();
+    let genderSet = createGenderDropdown();
 
     let stars = createInput(1,6);
     stars.value = 6;
@@ -131,7 +183,7 @@ function createRow() {
     let moveThree = createMoveDropdown();
     let moveFour = createMoveDropdown();
 
-    elements.push(pokeDropdown, setNameInput, stars, helmetSet, amuletSet, artifactSet);
+    elements.push(pokeDropdown, genderSet, stars, helmetSet, amuletSet, artifactSet);
     elements.push(posNat, mod1, negNat, mod2, abilityDropdown, itemDropdown, level, moveOne, moveTwo, moveThree, moveFour);
 
     allElements.push(elements);
@@ -145,7 +197,7 @@ function createRow() {
 }
 
 function createTenRows(tbody) {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 6; i++) {
         let newRow = createRow();
         tbody.appendChild(newRow);
     }
@@ -155,11 +207,21 @@ function createTenRows(tbody) {
 function createPokeDropdown() {
     let dropdown = document.createElement("select");
     dropdown.className = "pokeSelect";
+    dropdown.options[0] = new Option("None");
 
     for (let loom in loomians) {
         dropdown.options[dropdown.options.length] = new Option(loomians[loom].name); 
         
     }
+    return dropdown;
+}
+
+function createGenderDropdown() {
+    let dropdown = document.createElement("select");
+    dropdown.className = "genderSelect";
+
+    dropdown.options[0] = new Option("Male");
+    dropdown.options[1] = new Option("Female");
     return dropdown;
 }
 
